@@ -490,4 +490,53 @@ router.post('/:id/payments', (req, res) => {
   res.status(201).json(db.prepare('SELECT * FROM sales_transactions WHERE id = ?').get(req.params.id));
 });
 
+// PUT /api/sales/:id/payments/:paymentId - admin only. Corrects a payment
+// already on file (e.g. the wrong method or date was recorded) without the
+// destructive delete-the-whole-transaction-and-redo-it workaround that was
+// previously the only option, since there was no way to edit a single
+// payment row. Recomputes the transaction's amount_paid/outstanding/status
+// from the full set of payments (not just this one), so it stays correct
+// even if the transaction has more than one payment recorded against it.
+// The transaction's mirrored payment_date/payment_method fields are set to
+// this edited payment's values, matching the convention POST .../payments
+// already uses (whichever payment was most recently touched "wins" the
+// summary fields shown on the transaction itself).
+router.put('/:id/payments/:paymentId', requireAdmin, (req, res) => {
+  const txn = db.prepare('SELECT * FROM sales_transactions WHERE id = ?').get(req.params.id);
+  if (!txn) return res.status(404).json({ error: 'Transaction not found' });
+  const payment = db.prepare('SELECT * FROM payments WHERE id = ? AND transaction_id = ?').get(req.params.paymentId, req.params.id);
+  if (!payment) return res.status(404).json({ error: 'Payment not found on this transaction' });
+
+  const { payment_date, amount, payment_method, reference_number, notes } = req.body;
+  const amt = amount != null ? round2(Number(amount)) : round2(payment.amount);
+  if (!amt || amt <= 0) return res.status(400).json({ error: 'Payment amount must be greater than zero.' });
+  const newPaymentDate = payment_date || payment.payment_date;
+  if (!newPaymentDate) return res.status(400).json({ error: 'Payment date is required.' });
+  const newMethod = payment_method || payment.payment_method;
+
+  const otherPaymentsTotal = db.prepare('SELECT COALESCE(SUM(amount),0) s FROM payments WHERE transaction_id = ? AND id != ?')
+    .get(req.params.id, req.params.paymentId).s;
+  const newTotalPaid = round2(otherPaymentsTotal + amt);
+  if (newTotalPaid > round2(txn.transaction_total) + 0.001) {
+    return res.status(400).json({ error: `That amount would bring total payments to $${newTotalPaid}, above the $${txn.transaction_total} transaction total.` });
+  }
+  const outstanding = computeOutstanding(txn.transaction_total, newTotalPaid);
+  const status = derivePaymentStatus(txn.transaction_total, newTotalPaid);
+  const userId = req.session.user.id;
+
+  db.transaction(() => {
+    db.prepare(`
+      UPDATE payments SET payment_date=?, amount=?, payment_method=?, reference_number=?, notes=? WHERE id=?
+    `).run(newPaymentDate, amt, newMethod, reference_number !== undefined ? (reference_number || null) : payment.reference_number,
+           notes !== undefined ? (notes || null) : payment.notes, req.params.paymentId);
+    db.prepare(`
+      UPDATE sales_transactions SET amount_paid=?, outstanding_amount=?, payment_status=?, payment_date=?, payment_method=?, updated_by=?, updated_at=datetime('now')
+      WHERE id=?
+    `).run(newTotalPaid, outstanding, status, newPaymentDate, newMethod, userId, req.params.id);
+  })();
+
+  logAudit(req, 'payment', req.params.paymentId, 'update', `Edited payment on ${txn.transaction_code} (now $${amt}, ${newMethod}, ${newPaymentDate})`);
+  res.json(db.prepare('SELECT * FROM sales_transactions WHERE id = ?').get(req.params.id));
+});
+
 module.exports = router;
