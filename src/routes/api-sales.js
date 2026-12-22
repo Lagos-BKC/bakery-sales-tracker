@@ -47,6 +47,27 @@ function validateLineItems(lines) {
   return null;
 }
 
+// Must match the payment_method CHECK constraint on both sales_transactions
+// and payments in src/db/schema.sql exactly, or a value that passes this
+// check can still be rejected by the database.
+const ALLOWED_PAYMENT_METHODS = ['Cash', 'E-transfer', 'Cheque', 'Credit/Debit', 'Bank Transfer', 'Other'];
+
+// Returns an error string for a payment_method that is present but not one
+// of the database's allowed values, or null when it's absent (every caller
+// here defaults a missing value to 'Cash' before insert) or already valid.
+// Without this, a bad value - "EFT" rather than "Bank Transfer", for example
+// - was only ever caught by the database's own CHECK constraint, which threw
+// past every route below into Express's default error handler: an unhandled
+// 500 with an HTML body instead of a usable JSON error, and nothing saved
+// but no clear indication why.
+function validatePaymentMethod(method) {
+  if (method == null || method === '') return null;
+  if (!ALLOWED_PAYMENT_METHODS.includes(method)) {
+    return `Payment method must be one of: ${ALLOWED_PAYMENT_METHODS.join(', ')}.`;
+  }
+  return null;
+}
+
 // GET /api/sales - master table with filters
 router.get('/', (req, res) => {
   const { search = '', customer_id = '', product_id = '', status = '', date_from = '', date_to = '', category = '' } = req.query;
@@ -129,6 +150,8 @@ router.post('/', (req, res) => {
   if (!invoiceNumber) return res.status(400).json({ error: 'Invoice number is required.' });
   const lineErr = validateLineItems(line_items);
   if (lineErr) return res.status(400).json({ error: lineErr });
+  const paymentMethodErr = validatePaymentMethod(payment_method);
+  if (paymentMethodErr) return res.status(400).json({ error: paymentMethodErr });
 
   const customer = db.prepare('SELECT * FROM customers WHERE id = ?').get(customer_id);
   if (!customer) return res.status(400).json({ error: 'Selected customer does not exist.' });
@@ -315,6 +338,8 @@ router.post('/import', (req, res) => {
     if (!invoiceNumber) { skipped.push({ group: label, reason: 'Missing invoice number (Invoice # column)' }); return; }
     const lineErr = validateLineItems(group.line_items);
     if (lineErr) { skipped.push({ group: label, reason: lineErr }); return; }
+    const paymentMethodErr = validatePaymentMethod(group.payment_method);
+    if (paymentMethodErr) { skipped.push({ group: label, reason: paymentMethodErr }); return; }
 
     let transactionTotal = 0;
     const preparedLines = group.line_items.map(l => {
@@ -465,6 +490,8 @@ router.post('/:id/payments', (req, res) => {
   const amt = round2(Number(amount));
   if (!amt || amt <= 0) return res.status(400).json({ error: 'Payment amount must be greater than zero.' });
   if (!payment_date) return res.status(400).json({ error: 'Payment date is required.' });
+  const paymentMethodErr = validatePaymentMethod(payment_method);
+  if (paymentMethodErr) return res.status(400).json({ error: paymentMethodErr });
 
   const currentPaid = round2(txn.amount_paid);
   const newPaid = round2(currentPaid + amt);
@@ -512,6 +539,8 @@ router.put('/:id/payments/:paymentId', requireAdmin, (req, res) => {
   if (!amt || amt <= 0) return res.status(400).json({ error: 'Payment amount must be greater than zero.' });
   const newPaymentDate = payment_date || payment.payment_date;
   if (!newPaymentDate) return res.status(400).json({ error: 'Payment date is required.' });
+  const paymentMethodErr = validatePaymentMethod(payment_method);
+  if (paymentMethodErr) return res.status(400).json({ error: paymentMethodErr });
   const newMethod = payment_method || payment.payment_method;
 
   const otherPaymentsTotal = db.prepare('SELECT COALESCE(SUM(amount),0) s FROM payments WHERE transaction_id = ? AND id != ?')
