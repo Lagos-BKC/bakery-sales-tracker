@@ -64,6 +64,22 @@ app.get('/api/session', (req, res) => res.json({ user: req.session.user || null 
 
 app.use((req, res) => res.status(404).render('error', { message: 'Page not found', user: req.session.user }));
 
+// JSON-safe fallback for anything an API route handler throws and doesn't
+// catch itself - a value only the database's own CHECK constraints reject,
+// for example. Without this, Express's default error handler takes over for
+// an uncaught error and sends a plain HTML "Internal Server Error" page,
+// which breaks any API caller expecting JSON and silently drops the actual
+// error from the response (it's still logged below, so it still reaches
+// Railway's deploy logs). Page routes still fall through to Express's own
+// default handler, since an HTML error page is the right response there.
+app.use((err, req, res, next) => {
+  console.error(err);
+  if (req.path.startsWith('/api/')) {
+    return res.status(500).json({ error: 'Something went wrong processing that request.' });
+  }
+  next(err);
+});
+
 app.listen(PORT, () => {
   console.log(`Bakery Sales Tracker running on port ${PORT}`);
 });
