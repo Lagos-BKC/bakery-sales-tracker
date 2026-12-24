@@ -1,6 +1,14 @@
 const express = require('express');
 const db = require('../db');
-const { effectiveStatus } = require('../utils/calc');
+const { effectiveStatus, invoiceAgeBucket } = require('../utils/calc');
+const { businessToday, dayjs } = require('../utils/dateRanges');
+
+const AGE_BUCKET_LABELS = {
+  under_30: 'Under 30 Days',
+  d30_60: '30-60 Days',
+  d60_90: '60-90 Days',
+  d90_plus: '90+ Days',
+};
 
 const router = express.Router();
 
@@ -85,6 +93,35 @@ router.get('/sales-by-category', (req, res) => {
     ${sql} GROUP BY category ORDER BY revenue DESC
   `).all(...params);
   res.json(rows);
+});
+
+// Detailed AR aging - one row per outstanding invoice, with the account,
+// invoice number, amounts, and the same four-bucket invoice-age grouping
+// used by the dashboard's AR Aging summary card.
+router.get('/ar-aging', (req, res) => {
+  const { sql, params } = buildFilterClause(req.query);
+  const rows = db.prepare(`
+    SELECT c.id customer_id, c.business_name,
+           COALESCE(t.invoice_number, t.transaction_code) invoice_number,
+           t.transaction_date, t.due_date, t.transaction_total, t.amount_paid, t.outstanding_amount
+    FROM sales_transactions t JOIN customers c ON c.id = t.customer_id
+    ${sql} AND t.outstanding_amount > 0
+    ORDER BY t.transaction_date ASC
+  `).all(...params);
+
+  const today = businessToday().format('YYYY-MM-DD');
+  const bucketOrder = { d90_plus: 0, d60_90: 1, d30_60: 2, under_30: 3 };
+  const withAge = rows.map(r => {
+    const age_bucket = invoiceAgeBucket(r.transaction_date, today);
+    return {
+      ...r,
+      age_days: dayjs(today).diff(dayjs(r.transaction_date), 'day'),
+      age_bucket,
+      age_bucket_label: AGE_BUCKET_LABELS[age_bucket],
+    };
+  });
+  withAge.sort((a, b) => bucketOrder[a.age_bucket] - bucketOrder[b.age_bucket] || b.age_days - a.age_days);
+  res.json(withAge);
 });
 
 router.get('/paid-vs-unpaid', (req, res) => {
