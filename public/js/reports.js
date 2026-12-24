@@ -53,6 +53,14 @@ const REPORT_CONFIG = {
       { key: 'outstanding_amount', label: 'Outstanding', num: true, money: true }, { key: 'display_status', label: 'Status', badge: true }],
     filterOutstandingOnly: true,
   },
+  'ar-aging': {
+    title: 'AR Aging Detail', endpoint: '/api/reports/ar-aging',
+    columns: [{ key: 'business_name', label: 'Account' }, { key: 'invoice_number', label: 'Invoice #' },
+      { key: 'transaction_date', label: 'Invoice Date', fmt: fmtDate }, { key: 'due_date', label: 'Due Date', fmt: fmtDate },
+      { key: 'transaction_total', label: 'Amount', num: true, money: true }, { key: 'amount_paid', label: 'Paid', num: true, money: true },
+      { key: 'outstanding_amount', label: 'Outstanding', num: true, money: true },
+      { key: 'age_days', label: 'Age (Days)', num: true }, { key: 'age_bucket_label', label: 'Aging Bucket' }],
+  },
 };
 
 function buildFilterParams() {
