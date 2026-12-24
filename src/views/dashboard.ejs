@@ -69,6 +69,21 @@
 
 <div class="card">
   <div class="card-header">
+    <h3>Accounts Receivable Aging</h3>
+    <div class="subtitle">Outstanding invoices by invoice age</div>
+  </div>
+  <div class="card-body">
+    <div class="kpi-grid" id="arAgingGrid">
+      <div class="kpi-card ar-ok"><div class="kpi-label">Under 30 Days</div><div class="kpi-value" id="arUnder30">–</div><div class="kpi-sub" id="arUnder30Count"></div></div>
+      <div class="kpi-card ar-mid"><div class="kpi-label">30–60 Days</div><div class="kpi-value" id="ar30to60">–</div><div class="kpi-sub" id="ar30to60Count"></div></div>
+      <div class="kpi-card ar-warn"><div class="kpi-label">60–90 Days</div><div class="kpi-value" id="ar60to90">–</div><div class="kpi-sub" id="ar60to90Count"></div></div>
+      <div class="kpi-card ar-danger"><div class="kpi-label">90+ Days</div><div class="kpi-value" id="ar90plus">–</div><div class="kpi-sub" id="ar90plusCount"></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
     <h3>🔴 Outstanding Customers — Who Owes Money</h3>
   </div>
   <div class="card-body no-pad">
