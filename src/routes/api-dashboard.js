@@ -1,7 +1,7 @@
 const express = require('express');
 const db = require('../db');
 const { resolveRange, dayjs, businessToday } = require('../utils/dateRanges');
-const { round2, effectiveStatus } = require('../utils/calc');
+const { round2, effectiveStatus, invoiceAgeBucket } = require('../utils/calc');
 
 const router = express.Router();
 
@@ -37,6 +37,25 @@ router.get('/', (req, res) => {
     FROM sales_transactions
   `).get();
   const activeCustomers = db.prepare("SELECT COUNT(*) c FROM customers WHERE status = 'active'").get().c;
+
+  // AR aging breakdown by invoice age (days since transaction_date), not
+  // period-filtered for the same reason as arTotals above: what's owed
+  // doesn't belong to a date range, it's a live position.
+  const arAging = {
+    under_30: { amount: 0, count: 0 },
+    d30_60: { amount: 0, count: 0 },
+    d60_90: { amount: 0, count: 0 },
+    d90_plus: { amount: 0, count: 0 },
+  };
+  const outstandingTxns = db.prepare(
+    'SELECT transaction_date, outstanding_amount FROM sales_transactions WHERE outstanding_amount > 0'
+  ).all();
+  const todayStr = today.format('YYYY-MM-DD');
+  outstandingTxns.forEach(t => {
+    const bucket = invoiceAgeBucket(t.transaction_date, todayStr);
+    arAging[bucket].amount = round2(arAging[bucket].amount + t.outstanding_amount);
+    arAging[bucket].count += 1;
+  });
 
   // Selected-period summary
   const periodSales = sumSales(period.from, period.to);
@@ -129,6 +148,7 @@ router.get('/', (req, res) => {
       periodTxnCount: periodSales.cnt,
     },
     growth: { momGrowth, wowGrowth, yoyGrowth },
+    arAging,
     topCustomers,
     topProducts,
     outstandingCustomers,
