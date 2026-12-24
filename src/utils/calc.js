@@ -57,6 +57,18 @@ function agingBucket(dueDate, today) {
   return 'd90_plus';
 }
 
+// Four-bucket AR aging by invoice age (days since the transaction/invoice
+// date, not the due date) - used for the dashboard's AR breakdown, which is
+// a simpler view than the due-date-based agingBucket() above.
+function invoiceAgeBucket(transactionDate, today) {
+  const t = dayjs(today || businessToday().format('YYYY-MM-DD'));
+  const days = t.diff(dayjs(transactionDate), 'day');
+  if (days < 30) return 'under_30';
+  if (days < 60) return 'd30_60';
+  if (days < 90) return 'd60_90';
+  return 'd90_plus';
+}
+
 module.exports = {
   TERMS_DAYS,
   computeDueDate,
@@ -65,4 +77,5 @@ module.exports = {
   round2,
   effectiveStatus,
   agingBucket,
+  invoiceAgeBucket,
 };
