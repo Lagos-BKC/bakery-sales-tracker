@@ -33,6 +33,17 @@ async function loadDashboard() {
   document.getElementById('kpiWowSub').innerHTML = data.growth.wowGrowth !== null ? growthPill(data.growth.wowGrowth, 'vs last week') : '';
   document.getElementById('kpiMomSub').innerHTML = data.growth.momGrowth !== null ? growthPill(data.growth.momGrowth, 'vs last month') : '<span class="small-muted">Not enough history yet</span>';
 
+  // AR aging breakdown
+  const ar = data.arAging;
+  document.getElementById('arUnder30').textContent = fmtMoney(ar.under_30.amount);
+  document.getElementById('arUnder30Count').textContent = fmtNum(ar.under_30.count) + ' invoice' + (ar.under_30.count === 1 ? '' : 's');
+  document.getElementById('ar30to60').textContent = fmtMoney(ar.d30_60.amount);
+  document.getElementById('ar30to60Count').textContent = fmtNum(ar.d30_60.count) + ' invoice' + (ar.d30_60.count === 1 ? '' : 's');
+  document.getElementById('ar60to90').textContent = fmtMoney(ar.d60_90.amount);
+  document.getElementById('ar60to90Count').textContent = fmtNum(ar.d60_90.count) + ' invoice' + (ar.d60_90.count === 1 ? '' : 's');
+  document.getElementById('ar90plus').textContent = fmtMoney(ar.d90_plus.amount);
+  document.getElementById('ar90plusCount').textContent = fmtNum(ar.d90_plus.count) + ' invoice' + (ar.d90_plus.count === 1 ? '' : 's');
+
   // Top customers
   const tcBody = document.getElementById('topCustomersBody');
   tcBody.innerHTML = data.topCustomers.length ? data.topCustomers.map(c => `
