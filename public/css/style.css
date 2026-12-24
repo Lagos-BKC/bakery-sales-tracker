@@ -87,6 +87,14 @@ p { margin: 0; }
 .kpi-sub.positive { color: var(--green-600); font-weight:700; }
 .kpi-sub.negative { color: var(--red-600); font-weight:700; }
 .kpi-card.warn .kpi-value { color: var(--red-600); }
+.kpi-card.ar-ok { border-left: 4px solid var(--green-600); }
+.kpi-card.ar-ok .kpi-value { color: var(--green-600); }
+.kpi-card.ar-mid { border-left: 4px solid var(--amber-500); }
+.kpi-card.ar-mid .kpi-value { color: var(--amber-600); }
+.kpi-card.ar-warn { border-left: 4px solid var(--amber-600); }
+.kpi-card.ar-warn .kpi-value { color: var(--amber-600); }
+.kpi-card.ar-danger { border-left: 4px solid var(--red-600); }
+.kpi-card.ar-danger .kpi-value { color: var(--red-600); }
 
 .card { background:#fff; border-radius: var(--radius); box-shadow: var(--shadow); border:1px solid var(--gray-100); margin-bottom: 20px; }
 .card-header { padding: 16px 18px; border-bottom: 1px solid var(--gray-100); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
